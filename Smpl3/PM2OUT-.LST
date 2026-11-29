@@ -1,0 +1,177 @@
+Turbo Assembler	 Version 4.1	    09/06/10 22:03:47	    Page 1
+pm2out-.asm
+
+
+
+      1						 .386p
+      2	    0000			 SSeg	 segment stack use16
+      3	    0000  0100*(??)			 db 100h dup(?)
+      4	    0100			 SSeg	 ends
+      5	00000000			 DSeg32	 segment use32
+      6	00000000  AAAABBBB BBBBAAAA		 X dd 0AAAABBBBh, 0BBBBAAAAh
+      7	00000008  02*(????????)			 Y dd 2	dup(?)
+      8	00000010  0000FFFF FFFF0000		 M dd 0000FFFFh, 0FFFF0000h
+      9	00000018				 DSeg32	 ends
+     10	    0000			 CSeg16	 segment use16
+     11						 assume	 CS:CSeg16, DS:CSeg32, SS:SSeg
+     12	    0000  68 0000s		 start:	 push CSeg32
+     13	    0003  1F				 pop ds
+     14	    0004  E4 92				 in al,	92h
+     15	    0006  0C 02				 or al,	2
+     16	    0008  E6 92				 out 92h, al
+     17	    000A  66| 33 C0			 xor eax, eax
+     18	    000D  8C C8				 mov ax, cs
+     19	    000F  66| C1 E0 04			 shl eax, 4
+     20	    0013  67| A3 0000000Ar		 mov word ptr CS16Dsc+2, ax
+     21	    0019  66| C1 E8 10			 shr eax, 16
+     22	    001D  67| A2 0000000Cr		 mov byte ptr CS16Dsc+4, al
+     23	    0023  B8 0000s			 mov ax, CSeg32
+     24	    0026  66| C1 E0 04			 shl eax, 4
+     25	    002A  66| 50			 push eax
+     26	    002C  67| A3 00000012r		 mov word ptr CS32Dsc+2, ax
+     27	    0032  66| C1 E8 10			 shr eax, 16
+     28	    0036  67| A2 00000014r		 mov byte ptr CS32Dsc+4, al
+     29	    003C  B8 0000s			 mov ax, DSeg32
+     30	    003F  66| C1 E0 04			 shl eax, 4
+     31	    0043  67| A3 0000001Ar		 mov word ptr DS32Dsc+2, ax
+     32	    0049  66| C1 E8 10			 shr eax, 16
+     33	    004D  67| A2 0000001Cr		 mov byte ptr DS32Dsc+4, al
+     34	    0053  66| 58			 pop eax
+     35	    0055  66| 05 00000000r		 add eax, offset GDT
+     36	    005B  66| 67| A3 0000002Ar		 mov dword ptr gdtr+2, eax
+     37	    0062  67| 0F 01 15	      +		 lgdt fword ptr	gdtr
+     38		  00000028r
+     39	    006A  FA				 cli
+     40	    006B  0F 20	C0			 mov eax, cr0
+     41	    006E  0C 01				 or al,	1
+     42	    0070  0F 22	C0			 mov cr0, eax
+     43	    0073  66				 db 66h
+     44	    0074  EA				 db 0EAh
+     45	    0075  0000002Er			 dd offset PMentry
+     46	    0079  0010				 dw CS32Sel
+     47	    007B  0F 20	C0		 RMret:	 mov eax, cr0
+     48	    007E  24 FE				 and al, 0FEh
+     49	    0080  0F 22	C0			 mov cr0, eax
+     50	    0083  EA				 db 0EAh
+     51	    0084  0088r				 dw $+4
+     52	    0086  0000s				 dw CSeg16
+     53	    0088  FB				 sti
+     54	    0089  B4 00				 mov ah, 0
+     55	    008B  CD 16				 int 16h
+     56	    008D  B4 4C				 mov ah, 4Ch
+     57	    008F  CD 21				 int 21h
+Turbo Assembler	 Version 4.1	    09/06/10 22:03:47	    Page 2
+pm2out-.asm
+
+
+
+     58	    0091			 CSeg16	 ends
+     59	00000000			 CSeg32	 segment use32
+     60						 assume	 cs:CSeg32, ds:DSeg32
+     61	00000000			 GDT	 label byte
+     62	00000000  08*(00)			 db 8 dup(0)
+     63	00000008  FF FF	00 00 00 9A 00+	 CS16Dsc db 0FFh,0FFh,0,0,0,10011010b,0,0
+     64		  00
+     65	00000010  FF FF	00 00 00 9A CF+	 CS32Dsc db 0FFh,0FFh,0,0,0,10011010b,11001111b,0
+     66		  00
+     67	00000018  FF FF	00 00 00 92 CF+	 DS32Dsc db 0FFh,0FFh,0,0,0,10010010b,11001111b,0
+     68		  00
+     69	00000020  FF FF	00 80 0B 92 CF+	 VSegDsc db 0FFh,0FFh,0,80h,0Bh,10010010b,11001111b,0
+     70		  00
+     71		  =0028				 GDT_l = $-GDT
+     72	00000028  0027			 gdtr	 dw GDT_l-1
+     73	0000002A  ????????			 dd ?
+     74		  =0008			 CS16Sel equ 0000000000001000b
+     75		  =0010			 CS32Sel equ 0000000000010000b
+     76		  =0018			 DS32Sel equ 0000000000011000b
+     77		  =0020			 VSegSel equ 0000000000100000b
+     78	0000002E  66| B8 0018		 PMentry:mov ax, DS32Sel
+     79	00000032  8E D8				 mov ds, ax
+     80	00000034  8E C0				 mov es, ax
+     81	00000036  BE 00000000r			 mov esi, offset X
+     82	0000003B  BF 00000008r			 mov edi, offset Y
+     83	00000040  B9 00000002			 mov ecx, 2
+     84	00000045  AD			 mloop:	 lodsd
+     85	00000046  23 86	0000000Cr		 and eax, M[esi-4]
+     86	0000004C  AB				 stosd
+     87	0000004D  E2 F6				 loop mloop
+     88	0000004F  66| B8 0020			 mov ax,VSegSel
+     89	00000053  8E C0				 mov es,ax
+     90	00000055  33 FF				 xor edi, edi
+     91	00000057  B8 07200720			 mov eax, 07200720h
+     92	0000005C  B9 000003E8			 mov ecx, 80*25*2/4
+     93	00000061  F3> AB			 rep stosd
+     94	00000063  BE 00000008r			 mov esi, offset Y
+     95	00000068  33 FF				 xor edi, edi
+     96	0000006A  B9 00000002			 mov ecx, 2
+     97	0000006F  AD			 obloop: lodsd
+     98	00000070  BB 80000000			 mov ebx, 80000000h
+     99	00000075  85 C3			 olloop: test eax, ebx
+    100	00000077  75 08				 jnz bit1
+    101	00000079  66| 26: C7 07	0730		 mov word ptr es:[edi],	0730h
+    102	0000007F  EB 06				 jmp NxtBit
+    103	00000081  66| 26: C7 07	0731	 bit1:	 mov word ptr es:[edi],	0731h
+    104	00000087  47			 NxtBit: inc edi
+    105	00000088  47				 inc edi
+    106	00000089  D1 EB				 shr ebx, 1
+    107	0000008B  73 E8				 jnc olloop
+    108	0000008D  66| 26: C7 07	0720		 mov word ptr es:[edi],	0720h
+    109	00000093  47				 inc edi
+    110	00000094  47				 inc edi
+    111	00000095  E2 D8				 loop obloop
+    112	00000097  EA				 db 0EAh
+    113	00000098  0000007Br			 dd offset RMret
+    114	0000009C  0008				 dw CS16Sel
+Turbo Assembler	 Version 4.1	    09/06/10 22:03:47	    Page 3
+pm2out-.asm
+
+
+
+    115	0000009E			 CSeg32	 ends
+    116						 end start
+Turbo Assembler	 Version 4.1	    09/06/10 22:03:47	    Page 4
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "09/06/10"
+??FILENAME			  Text	 "pm2out- "
+??TIME				  Text	 "22:03:46"
+??VERSION			  Number 040A
+@CPU				  Text	 0F8FH
+@CURSEG				  Text	 CSEG32
+@FILENAME			  Text	 PM2OUT-
+@WORDSIZE			  Text	 4
+BIT1				  Near	 CSEG32:0081
+CS16DSC				  Byte	 CSEG32:0008
+CS16SEL				  Number 0008
+CS32DSC				  Byte	 CSEG32:0010
+CS32SEL				  Number 0010
+DS32DSC				  Byte	 CSEG32:0018
+DS32SEL				  Number 0018
+GDT				  Byte	 CSEG32:0000
+GDTR				  Word	 CSEG32:0028
+GDT_L				  Number 0028
+M				  Dword	 DSEG32:0010
+MLOOP				  Near	 CSEG32:0045
+NXTBIT				  Near	 CSEG32:0087
+OBLOOP				  Near	 CSEG32:006F
+OLLOOP				  Near	 CSEG32:0075
+PMENTRY				  Near	 CSEG32:002E
+RMRET				  Near	 CSEG16:007B
+START				  Near	 CSEG16:0000
+VSEGDSC				  Byte	 CSEG32:0020
+VSEGSEL				  Number 0020
+X				  Dword	 DSEG32:0000
+Y				  Dword	 DSEG32:0008
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+CSEG16				  16  0091 Para	  none
+CSEG32				  32  009E Para	  none
+DSEG32				  32  0018 Para	  none
+SSEG				  16  0100 Para	  Stack
+
